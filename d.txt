@@ -1,0 +1,26 @@
+Mini Documentación: Troubleshooting de AWS S3 + Node.js
+Esta guía documenta los errores comunes al configurar la carga de archivos hacia un bucket de Amazon S3 utilizando Node.js, express-fileupload y el SDK de AWS v3.
+
+1. Errores de Sintaxis y Módulos (SyntaxError)
+
+El síntoma: La terminal arroja errores como Unexpected identifier 'dotenv' o fallos al leer las variables del entorno.
+
+El origen: Mezclar sintaxis o cometer pequeños errores tipográficos (por ejemplo, omitir comillas en los import). En proyectos modernos de Node configurados con ES Modules, las declaraciones de importación deben ser cadenas de texto exactas.
+
+La solución: Verificar siempre que los paquetes importados estén entre comillas (import { config } from 'dotenv') y confirmar que el archivo package.json tenga declarada la propiedad "type": "module".
+
+2. Manejo del Stream y Rutas Temporales ([ERR_INVALID_ARG_TYPE])
+
+El síntoma: El servidor crashea con el error The "path" argument must be of type string... Received undefined.
+
+El origen: La función fs.createReadStream() de Node requiere una ruta física de texto. Al interceptar la petición con middlewares, el código recibe un objeto complejo con metadatos de la imagen. Intentar procesar ese objeto completo falla porque Node no encuentra una ruta válida en el entorno de Linux.
+
+La solución: Extraer únicamente la propiedad temporal generada (ej. file.tempFilePath). Además, si se envían peticiones de prueba con varios archivos a la vez desde clientes HTTP como InsForge, el servidor lo recibe como un arreglo; es obligatorio validar si es un Array y extraer solo el índice [0] para evitar que el ReadStream colapse.
+
+3. Bloqueos de Seguridad por Políticas IAM (AccessDenied: s3:PutObject)
+
+El síntoma: La conexión de código funciona perfectamente, el archivo se procesa, pero AWS rechaza la petición HTTP con un código 403 AccessDenied.
+
+El origen: El modelo de seguridad de AWS (Zero Trust) bloquea todas las acciones por defecto. Autenticarse correctamente con un Access Key y Secret Key permite que AWS reconozca al usuario, pero no le otorga la autorización para alterar recursos.
+
+La solución: Ingresar a la consola de AWS IAM, seleccionar el usuario en cuestión y adjuntarle una política en línea (Inline Policy). Esta política debe permitir explícitamente la acción "s3:PutObject" apuntando directamente al ARN del bucket (ej. "arn:aws:s3:::nombre-del-bucket/*").
